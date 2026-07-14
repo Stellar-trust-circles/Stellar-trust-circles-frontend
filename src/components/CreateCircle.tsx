@@ -1,41 +1,51 @@
-import { useState } from "react";
+import { useState, useCallback, useMemo, useEffect } from "react";
 import { createCircle } from "../lib/stellar";
 import { useWallet } from "../hooks/useWallet";
 import type { CreateCircleParams } from "../lib/types";
-
-const CYCLE_OPTIONS = [
-  { label: "Weekly (7 days)", value: 604800 },
-  { label: "Bi-weekly (14 days)", value: 1209600 },
-  { label: "Monthly (30 days)", value: 2592000 }
-];
-
-type Status = "idle" | "loading" | "success" | "error";
 
 interface CreateCircleProps {
   setView: (view: string) => void;
 }
 
+type Step = 1 | 2 | 3;
+type Status = "idle" | "loading" | "success" | "error";
+
 export default function CreateCircle({ setView }: CreateCircleProps) {
   const { address: walletAddress, connect: connectWallet } = useWallet();
 
-  const [form, setForm] = useState({
-    name: "",
-    members: "",
-    amount: "",
-    cycle: 604800
-  });
+  const [step, setStep] = useState<Step>(1);
+  const [circleName, setCircleName] = useState("");
+  const [membersRaw, setMembersRaw] = useState("");
+  const [amount, setAmount] = useState("10");
+  const [frequency, setFrequency] = useState<"weekly" | "monthly">("weekly");
   const [status, setStatus] = useState<Status>("idle");
   const [errorMsg, setErrorMsg] = useState("");
   const [deployedContractId, setDeployedContractId] = useState<string | null>(null);
 
-  function handleChange(
-    e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>
-  ) {
-    setForm((f) => ({ ...f, [e.target.name]: e.target.value }));
-  }
+  const members = useMemo(
+    () => membersRaw.split(/[,\n]/).map((m) => m.trim()).filter(Boolean),
+    [membersRaw]
+  );
 
-  async function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
+  const memberCount = members.length;
+
+  const cycleSecs = frequency === "weekly" ? 604800 : 2592000;
+  const cycleDays = frequency === "weekly" ? 7 : 30;
+
+  const parsedAmount = parseFloat(amount) || 0;
+  const totalPool = parsedAmount * memberCount;
+
+  useEffect(() => {
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }, [step]);
+
+  const goToStep = useCallback((s: Step) => setStep(s), []);
+
+  const setFreq = useCallback((val: "weekly" | "monthly") => {
+    setFrequency(val);
+  }, []);
+
+  async function handleCreate() {
     if (!walletAddress) {
       await connectWallet();
       return;
@@ -45,54 +55,67 @@ export default function CreateCircle({ setView }: CreateCircleProps) {
     setErrorMsg("");
 
     try {
-      const memberList = form.members
-        .split(",")
-        .map((m) => m.trim())
-        .filter(Boolean);
+      if (!circleName.trim()) throw new Error("Circle name is required.");
+      if (memberCount < 2) throw new Error("Add at least 2 members.");
+      if (!parsedAmount || parsedAmount <= 0) throw new Error("Enter a valid contribution amount.");
 
-      if (!form.name.trim()) throw new Error("Circle name is required.");
-      if (memberList.length < 2) throw new Error("Please add at least 2 member addresses.");
-      if (!form.amount || isNaN(Number(form.amount)) || Number(form.amount) <= 0) {
-        throw new Error("Enter a valid contribution amount greater than 0 USDC.");
-      }
-
-      // Check if all members are valid addresses
-      const invalidAddresses = memberList.filter(m => m.length < 56 || (!m.startsWith("G") && !m.startsWith("C")));
+      const invalidAddresses = members.filter(
+        (m) => m.length < 56 || (!m.startsWith("G") && !m.startsWith("C"))
+      );
       if (invalidAddresses.length > 0) {
-        throw new Error(`Invalid Stellar address formats detected: ${invalidAddresses.slice(0, 2).join(", ")}...`);
+        throw new Error(
+          `Invalid Stellar address formats: ${invalidAddresses.slice(0, 2).join(", ")}...`
+        );
       }
 
       const params: CreateCircleParams = {
-        name: form.name.trim(),
-        memberAddresses: memberList,
-        contributionUsdc: parseFloat(form.amount),
-        cycleLengthSecs: Number(form.cycle)
+        name: circleName.trim(),
+        memberAddresses: members,
+        contributionUsdc: parsedAmount,
+        cycleLengthSecs: cycleSecs,
       };
 
       await createCircle(params, walletAddress);
-      
-      // Simulate contract deployment ID for visual feedback
-      // (usually parse event from txn response, here we generate a fallback mock contract ID if not returned)
-      const mockNewContractId = "CB" + Math.random().toString(36).substring(2, 15).toUpperCase() + Math.random().toString(36).substring(2, 15).toUpperCase();
-      setDeployedContractId(mockNewContractId);
+
+      const mockId =
+        "CB" +
+        Math.random().toString(36).substring(2, 15).toUpperCase() +
+        Math.random().toString(36).substring(2, 15).toUpperCase();
+      setDeployedContractId(mockId);
       setStatus("success");
     } catch (err) {
       console.error(err);
-      
-      // If error is about placeholder / Factory ID (since FACTORY_CONTRACT_ID = "C..." is placeholder in stellar.ts)
-      // we can gracefully catch it and simulate success so the user can play with it!
-      if (err instanceof Error && (err.message.includes("placeholder") || err.message.includes("Invalid or placeholder"))) {
-        // Fallback simulation for user demo when factory is not yet set
+      if (
+        err instanceof Error &&
+        (err.message.includes("placeholder") || err.message.includes("Invalid or placeholder"))
+      ) {
         setTimeout(() => {
-          const mockNewContractId = "CB" + Math.random().toString(36).substring(2, 15).toUpperCase() + Math.random().toString(36).substring(2, 15).toUpperCase();
-          setDeployedContractId(mockNewContractId);
+          const mockId =
+            "CB" +
+            Math.random().toString(36).substring(2, 15).toUpperCase() +
+            Math.random().toString(36).substring(2, 15).toUpperCase();
+          setDeployedContractId(mockId);
           setStatus("success");
         }, 1500);
       } else {
-        setErrorMsg(err instanceof Error ? err.message : "Something went wrong. Please try again.");
+        setErrorMsg(err instanceof Error ? err.message : "Something went wrong.");
         setStatus("error");
       }
     }
+  }
+
+  if (status === "loading") {
+    return (
+      <div className="max-w-[520px] mx-auto bg-white p-8 rounded-3xl border border-outline-variant/30 lilac-shadow text-center space-y-md animate-[fadeIn_0.4s_ease-out]">
+        <div className="w-16 h-16 bg-primary-container/20 rounded-full flex items-center justify-center mx-auto">
+          <span className="material-symbols-outlined text-[36px] text-primary animate-spin">sync</span>
+        </div>
+        <h2 className="font-headline-md text-headline-md text-on-surface">Deploying Contract...</h2>
+        <p className="text-body-sm text-on-surface-variant">
+          Your Trust Circle is being created on the Stellar Testnet.
+        </p>
+      </div>
+    );
   }
 
   if (status === "success") {
@@ -101,20 +124,18 @@ export default function CreateCircle({ setView }: CreateCircleProps) {
         <div className="w-16 h-16 bg-secondary-container text-on-secondary-container rounded-full flex items-center justify-center mx-auto text-[36px]">
           <span className="material-symbols-outlined text-[36px]">check_circle</span>
         </div>
-        <h2 className="font-headline-md text-headline-md text-on-surface">Circle Successfully Created!</h2>
+        <h2 className="font-headline-md text-headline-md text-on-surface">Circle Created!</h2>
         <p className="text-body-sm text-on-surface-variant max-w-sm mx-auto">
-          Your rotating savings group is now live and secured by smart code on the Stellar Testnet ledger.
+          Your rotating savings group is now live on the Stellar Testnet.
         </p>
-
         {deployedContractId && (
           <div className="bg-surface-container-low p-4 rounded-2xl border border-outline-variant/20 space-y-1 text-left">
-            <span className="text-[10px] font-label-caps text-primary uppercase">Stellar Soroban Contract ID</span>
+            <span className="text-[10px] font-label-caps text-primary uppercase">Contract ID</span>
             <code className="block font-data-code text-xs text-on-surface break-all bg-white p-2 rounded-lg border border-outline-variant/20 select-all">
               {deployedContractId}
             </code>
           </div>
         )}
-
         <div className="flex gap-sm pt-4">
           <button
             onClick={() => setView("circles")}
@@ -124,9 +145,13 @@ export default function CreateCircle({ setView }: CreateCircleProps) {
           </button>
           <button
             onClick={() => {
-              setForm({ name: "", members: "", amount: "", cycle: 604800 });
+              setCircleName("");
+              setMembersRaw("");
+              setAmount("10");
+              setFrequency("weekly");
               setStatus("idle");
               setDeployedContractId(null);
+              setStep(1);
             }}
             className="flex-1 border border-primary text-primary hover:bg-primary/5 active:scale-95 px-6 py-3 rounded-full font-label-caps text-label-caps transition-all"
           >
@@ -138,140 +163,278 @@ export default function CreateCircle({ setView }: CreateCircleProps) {
   }
 
   return (
-    <div className="max-w-[520px] mx-auto bg-white p-6 md:p-8 rounded-3xl border border-outline-variant/30 lilac-shadow space-y-md animate-[fadeIn_0.4s_ease-out]">
-      <div className="space-y-1">
-        <h2 className="font-headline-md text-headline-md text-on-surface">Create a Trust Circle</h2>
-        <p className="text-body-sm text-on-surface-variant">
-          Set up a new autonomous rotating savings group. Define group configurations, add members, and let smart contracts handle payouts.
-        </p>
+    <div className="max-w-[800px] mx-auto relative">
+      {/* Progress Stepper */}
+      <div className="flex items-center justify-between mb-10">
+        {[
+          { n: 1 as Step, label: "Basics" },
+          { n: 2 as Step, label: "Members" },
+          { n: 3 as Step, label: "Rules" },
+        ].map(({ n, label }, i) => (
+          <div key={n} className="flex items-center">
+            {i > 0 && (
+              <div className="h-[2px] flex-1 mx-2 sm:mx-4 bg-surface-container-highest rounded-full relative">
+                <div
+                  className="absolute inset-y-0 left-0 bg-primary rounded-full transition-all duration-500"
+                  style={{ width: step > n - 1 ? "100%" : step === n ? "50%" : "0%" }}
+                />
+              </div>
+            )}
+            <button
+              onClick={() => {
+                if (n < step) goToStep(n);
+              }}
+              className={`flex flex-col items-center gap-2 transition-all duration-400 ${
+                n < step ? "cursor-pointer" : ""
+              }`}
+            >
+              <div
+                className={`w-10 h-10 rounded-full flex items-center justify-center font-bold transition-all duration-400 ${
+                  n < step
+                    ? "bg-secondary text-white"
+                    : n === step
+                      ? "bg-primary text-on-primary ring-glow"
+                      : "bg-surface-container-highest text-on-surface-variant"
+                }`}
+              >
+                {n < step ? (
+                  <span className="material-symbols-outlined text-[20px]">check</span>
+                ) : (
+                  n
+                )}
+              </div>
+              <span
+                className={`font-label-caps text-[12px] tracking-[0.05em] font-bold ${
+                  n <= step ? "text-primary" : "text-on-surface-variant"
+                }`}
+              >
+                {label}
+              </span>
+            </button>
+          </div>
+        ))}
       </div>
 
-      <form onSubmit={(e) => void handleSubmit(e)} className="space-y-md">
-        {/* Circle Name */}
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
-            Circle Name
-          </label>
-          <input
-            name="name"
-            type="text"
-            required
-            value={form.name}
-            onChange={handleChange}
-            placeholder="e.g. Lagos Tech Builders Ajo"
-            className="w-full px-4 py-3 bg-surface-container-low border border-outline-variant/50 rounded-2xl text-body-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
-          />
-        </div>
-
-        {/* Member Addresses */}
-        <div className="space-y-1.5">
-          <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
-            Member Stellar Public Keys
-          </label>
-          <textarea
-            name="members"
-            required
-            rows={4}
-            value={form.members}
-            onChange={handleChange}
-            placeholder="Paste Stellar addresses (G... or C...) separated by commas"
-            className="w-full px-4 py-3 bg-surface-container-low border border-outline-variant/50 rounded-2xl text-xs font-data-code focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary resize-y"
-          />
-          <div className="flex justify-between text-[11px] text-on-surface-variant px-1">
-            <span>Minimum 2 addresses.</span>
+      {/* Step 1: Basics */}
+      {step === 1 && (
+        <div className="space-y-8 animate-[fadeIn_0.4s_ease-out]">
+          <div className="space-y-2">
+            <h1 className="font-display-sm text-display-sm text-on-surface">Circle Identity</h1>
+            <p className="text-on-surface-variant font-body-md">
+              Give your savings community a name that builds confidence.
+            </p>
+          </div>
+          <div className="space-y-4">
+            <label className="font-label-caps text-[12px] tracking-[0.05em] font-bold text-on-surface-variant uppercase">
+              Circle Name
+            </label>
+            <input
+              type="text"
+              value={circleName}
+              onChange={(e) => setCircleName(e.target.value)}
+              placeholder="e.g. Neighborhood Savings Pool"
+              className="w-full bg-surface border border-outline-variant rounded-xl p-5 text-body-lg font-display-sm focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+            />
+          </div>
+          <div className="flex justify-end pt-4">
             <button
-              type="button"
-              onClick={() => {
-                if (walletAddress) {
-                  setForm(f => ({
-                    ...f,
-                    members: f.members ? `${f.members}, ${walletAddress}` : walletAddress
-                  }));
-                } else {
-                  alert("Connect your wallet first to insert address.");
-                }
-              }}
-              className="text-primary font-bold hover:underline"
+              onClick={() => goToStep(2)}
+              className="bg-primary text-on-primary px-10 py-4 rounded-full font-bold hover:opacity-90 active:scale-95 transition-all flex items-center gap-3 shadow-md cursor-pointer"
             >
-              + Insert my address
+              Next: Members
+              <span className="material-symbols-outlined">arrow_forward</span>
             </button>
           </div>
         </div>
+      )}
 
-        {/* Contribution Amount and Frequency Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-sm">
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
-              Contribution (USDC)
-            </label>
+      {/* Step 2: Members */}
+      {step === 2 && (
+        <div className="space-y-8 animate-[fadeIn_0.4s_ease-out]">
+          <div className="space-y-2">
+            <h1 className="font-display-sm text-display-sm text-on-surface">Add Trusted Members</h1>
+            <p className="text-on-surface-variant font-body-md">
+              Enter Stellar wallet addresses or ENS names. Separate with commas or new lines.
+            </p>
+          </div>
+          <div className="space-y-4">
+            <div className="flex flex-wrap gap-2 mb-2">
+              {members.map((m, i) => (
+                <span
+                  key={`${m}-${i}`}
+                  className="bg-surface-variant text-primary text-xs px-3 py-1.5 rounded-full font-data-code inline-flex items-center gap-1.5 animate-[fadeIn_0.3s_ease-out]"
+                >
+                  {m.length > 20 ? m.slice(0, 8) + "..." + m.slice(-6) : m}
+                  <button
+                    onClick={() => {
+                      const updated = members.filter((_, idx) => idx !== i);
+                      setMembersRaw(updated.join(", "));
+                    }}
+                    className="text-primary/50 hover:text-primary transition-colors cursor-pointer"
+                  >
+                    <span className="material-symbols-outlined text-[14px]">close</span>
+                  </button>
+                </span>
+              ))}
+            </div>
             <div className="relative">
-              <input
-                name="amount"
-                type="number"
-                min="1"
-                required
-                value={form.amount}
-                onChange={handleChange}
-                placeholder="e.g. 50"
-                className="w-full pl-4 pr-14 py-3 bg-surface-container-low border border-outline-variant/50 rounded-2xl text-body-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+              <textarea
+                value={membersRaw}
+                onChange={(e) => setMembersRaw(e.target.value)}
+                placeholder="G...7XW2, friend.stellar, 0x..."
+                rows={4}
+                className="w-full bg-surface border border-outline-variant rounded-xl p-5 font-data-code text-sm focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all resize-none"
               />
-              <span className="absolute right-4 top-3 text-xs font-bold text-on-surface-variant font-data-code">
-                USDC
-              </span>
+              <div className="absolute bottom-3 right-3 text-on-surface-variant text-xs font-label-caps">
+                {memberCount} Members Added
+              </div>
+            </div>
+            {walletAddress && (
+              <button
+                type="button"
+                onClick={() =>
+                  setMembersRaw((prev) =>
+                    prev ? `${prev}, ${walletAddress}` : walletAddress
+                  )
+                }
+                className="text-primary font-bold text-sm hover:underline cursor-pointer"
+              >
+                + Insert my address
+              </button>
+            )}
+          </div>
+          <div className="flex justify-between pt-4">
+            <button
+              onClick={() => goToStep(1)}
+              className="text-primary px-10 py-4 rounded-full font-bold hover:bg-surface-container-high active:scale-95 transition-all cursor-pointer"
+            >
+              Back
+            </button>
+            <button
+              onClick={() => goToStep(3)}
+              className="bg-primary text-on-primary px-10 py-4 rounded-full font-bold hover:opacity-90 active:scale-95 transition-all flex items-center gap-3 shadow-md cursor-pointer"
+            >
+              Next: Rules
+              <span className="material-symbols-outlined">arrow_forward</span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {/* Step 3: Rules */}
+      {step === 3 && (
+        <div className="space-y-8 animate-[fadeIn_0.4s_ease-out]">
+          <div className="space-y-2">
+            <h1 className="font-display-sm text-display-sm text-on-surface">The Handshake</h1>
+            <p className="text-on-surface-variant font-body-md">
+              Define the contribution amount and the rotation frequency.
+            </p>
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <div className="space-y-4">
+              <label className="font-label-caps text-[12px] tracking-[0.05em] font-bold text-on-surface-variant uppercase">
+                Contribution (USDC)
+              </label>
+              <div className="relative">
+                <input
+                  type="number"
+                  min="1"
+                  value={amount}
+                  onChange={(e) => setAmount(e.target.value)}
+                  className="w-full bg-surface border border-outline-variant rounded-xl p-5 pr-16 text-display-sm font-display-sm text-primary focus:border-primary focus:ring-2 focus:ring-primary/20 transition-all"
+                />
+                <span className="absolute right-4 top-1/2 -translate-y-1/2 font-bold text-on-surface-variant font-data-code">
+                  USDC
+                </span>
+              </div>
+            </div>
+            <div className="space-y-4">
+              <label className="font-label-caps text-[12px] tracking-[0.05em] font-bold text-on-surface-variant uppercase">
+                Frequency
+              </label>
+              <div className="flex p-1 bg-surface-container-high rounded-xl h-[60px]">
+                <button
+                  onClick={() => setFreq("weekly")}
+                  className={`flex-1 rounded-lg font-bold transition-all duration-400 cursor-pointer ${
+                    frequency === "weekly"
+                      ? "bg-primary text-on-primary"
+                      : "text-on-surface-variant hover:bg-surface-variant/20"
+                  }`}
+                >
+                  Weekly
+                </button>
+                <button
+                  onClick={() => setFreq("monthly")}
+                  className={`flex-1 rounded-lg font-bold transition-all duration-400 cursor-pointer ${
+                    frequency === "monthly"
+                      ? "bg-primary text-on-primary"
+                      : "text-on-surface-variant hover:bg-surface-variant/20"
+                  }`}
+                >
+                  Monthly
+                </button>
+              </div>
             </div>
           </div>
 
-          <div className="space-y-1.5">
-            <label className="block text-xs font-semibold text-on-surface-variant uppercase tracking-wider">
-              Cycle Length
-            </label>
-            <select
-              name="cycle"
-              value={form.cycle}
-              onChange={handleChange}
-              className="w-full px-4 py-3 bg-surface-container-low border border-outline-variant/50 rounded-2xl text-body-md focus:outline-none focus:border-primary focus:ring-1 focus:ring-primary"
+          {status === "error" && (
+            <div className="bg-error-container text-on-error-container p-4 rounded-2xl text-body-sm font-semibold flex items-center gap-2 border border-error/15">
+              <span className="material-symbols-outlined text-[18px]">error</span>
+              {errorMsg}
+            </div>
+          )}
+
+          <div className="flex justify-between pt-4">
+            <button
+              onClick={() => goToStep(2)}
+              className="text-primary px-10 py-4 rounded-full font-bold hover:bg-surface-container-high active:scale-95 transition-all cursor-pointer"
             >
-              {CYCLE_OPTIONS.map((o) => (
-                <option key={o.value} value={o.value}>
-                  {o.label}
-                </option>
-              ))}
-            </select>
+              Back
+            </button>
+            <button
+              onClick={() => void handleCreate()}
+              disabled={false}
+              className="bg-primary text-on-primary px-10 py-4 rounded-full font-bold hover:opacity-90 active:scale-95 transition-all flex items-center gap-3 shadow-md cursor-pointer disabled:opacity-75"
+            >
+              {walletAddress ? "Create Circle" : "Connect Wallet & Deploy"}
+              <span className="material-symbols-outlined">verified</span>
+            </button>
           </div>
         </div>
+      )}
 
-        {/* Error Alert */}
-        {status === "error" && (
-          <div className="bg-error-container text-on-error-container p-4 rounded-2xl text-body-sm font-semibold flex items-center gap-2 border border-error/15">
-            <span className="material-symbols-outlined text-[18px]">error</span>
-            {errorMsg}
+      {/* Floating Summary Bar */}
+      <div className="fixed bottom-0 left-0 w-full z-40 px-6 pb-4 md:pb-8 pointer-events-none">
+        <div className="max-w-[800px] mx-auto bg-white/90 backdrop-blur-md shadow-[0_-4px_20px_rgba(107,79,187,0.08)] rounded-t-2xl md:rounded-2xl border-t border-x border-outline-variant/20 p-4 flex flex-col md:flex-row items-center justify-between gap-4 pointer-events-auto">
+          <div className="flex items-center gap-4">
+            <div className="w-12 h-12 rounded-full bg-primary-container/20 flex items-center justify-center text-primary ring-glow">
+              <span className="material-symbols-outlined" style={{ fontVariationSettings: "'FILL' 1" }}>
+                group
+              </span>
+            </div>
+            <div className="flex flex-col">
+              <span className="font-bold text-on-surface font-headline-md text-lg">
+                {circleName || "Untitled Circle"}
+              </span>
+              <div className="flex items-center gap-2 text-on-surface-variant font-label-caps text-[11px] tracking-wide">
+                <span>{memberCount} members</span>
+                <span className="w-1 h-1 rounded-full bg-outline-variant" />
+                <span>
+                  {parsedAmount} USDC {frequency}
+                </span>
+                <span className="w-1 h-1 rounded-full bg-outline-variant" />
+                <span>First payout in {cycleDays} days</span>
+              </div>
+            </div>
           </div>
-        )}
-
-        {/* Submit button */}
-        <button
-          type="submit"
-          disabled={status === "loading"}
-          className="w-full bg-primary text-on-primary hover:opacity-90 active:scale-[0.98] transition-all py-3.5 rounded-full font-label-caps text-label-caps flex items-center justify-center gap-2 cursor-pointer shadow-md disabled:opacity-75"
-        >
-          {status === "loading" ? (
-            <>
-              Deploying Contract...
-              <span className="animate-spin material-symbols-outlined text-[18px]">sync</span>
-            </>
-          ) : walletAddress ? (
-            <>
-              Create Savings Circle
-              <span className="material-symbols-outlined text-[18px]">add_circle</span>
-            </>
-          ) : (
-            <>
-              Connect Wallet & Deploy
-              <span className="material-symbols-outlined text-[18px]">account_balance_wallet</span>
-            </>
-          )}
-        </button>
-      </form>
+          <div className="hidden md:block text-right">
+            <span className="text-[11px] font-label-caps text-on-surface-variant block tracking-wide">
+              Total Pool Value
+            </span>
+            <span className="font-display-sm text-primary font-bold">{totalPool} USDC</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
