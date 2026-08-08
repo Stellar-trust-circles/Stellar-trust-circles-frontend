@@ -1,42 +1,74 @@
-cat > /mnt/user-data/outputs/frontend-README.md << 'ENDOFFILE'
-<div align="center">
-
 # Trust Circles — Frontend
 
 **React + TypeScript web interface for the Stellar Trust Circles platform**
 
 *A mobile-first UI for decentralized rotating savings groups on Stellar*
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](LICENSE)
+[![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)](./LICENSE)
 [![Built on Stellar](https://img.shields.io/badge/Built%20on-Stellar-7C3AED)](https://stellar.org)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.4-3178C6)](https://www.typescriptlang.org)
 [![React](https://img.shields.io/badge/React-18.3-61DAFB)](https://react.dev)
 [![Vite](https://img.shields.io/badge/Vite-5.3-646CFF)](https://vite.dev)
 
-</div>
-
 ---
 
 ## What this is
 
-The Trust Circles frontend is a browser-based application that lets users create and participate in decentralized rotating savings groups. It connects to the Trust Circle Soroban smart contract deployed on Stellar via the Freighter wallet browser extension — no private keys are ever handled by the app.
+The Trust Circles frontend is a browser-based application that lets users
+create and participate in decentralized rotating savings groups. It
+connects to the Trust Circle Soroban smart contract deployed on Stellar via
+the Freighter wallet browser extension — no private keys are ever handled
+by the app.
 
-The interface is designed for users with no prior blockchain experience. Every interaction is expressed in plain language: no raw addresses shown unnecessarily, no crypto jargon, no unexplained technical states.
+The interface is designed for users with no prior blockchain experience.
+Every interaction is expressed in plain language: no raw addresses shown
+unnecessarily, no crypto jargon, no unexplained technical states.
+
+**New addition:** six new integrations turn Trust Circles from "a
+savings app that uses Stellar" into something that genuinely could not be
+rebuilt on another chain — multi-asset contributions, wallet-free
+onboarding, local-currency pricing, direct bank funding, protocol-level
+dispute resolution, and (on the roadmap) private reputation proofs. See
+[New Features](#new-features) below.
 
 ---
 
 ## Tech Stack
 
-| Tool | Version | Purpose |
-|------|---------|---------|
-| React | 18.3 | UI framework |
-| TypeScript | 5.4 | Type safety across all contract interactions |
-| Vite | 5.3 | Dev server and production bundler |
-| Tailwind CSS | 3.4 | Utility-first styling |
-| Stellar JS SDK | 12.0 | Contract invocation, transaction building, Soroban RPC |
-| Freighter API | 2.0 | Browser wallet connection and transaction signing |
-| React Router DOM | 6.23 | Client-side navigation |
-| ESLint + TypeScript ESLint | 9.x / 8.x | Code linting |
+| Tool                       | Version   | Purpose                                                |
+| --------------------------- | ----------- | -------------------------------------------------------- |
+| React                       | 18.3      | UI framework                                            |
+| TypeScript                  | 5.4       | Type safety across all contract interactions              |
+| Vite                        | 5.3       | Dev server and production bundler                        |
+| Tailwind CSS                | 3.4       | Utility-first styling                                     |
+| Stellar JS SDK              | 12.0      | Contract invocation, transaction building, Soroban RPC, path payments, Horizon reads |
+| Freighter API               | 2.0       | Browser wallet connection and transaction signing          |
+| React Router DOM            | 6.23      | Client-side navigation                                     |
+| ESLint + TypeScript ESLint  | 9.x / 8.x | Code linting                                                |
+
+---
+
+## New Features
+
+| # | Feature | What it uses | Files |
+|---|---------|---------------|-------|
+| 1 | Multi-asset contributions | `PathPaymentStrictReceive` + Stellar's built-in DEX | [`src/lib/multiAsset.ts`](./src/lib/multiAsset.ts), [`src/components/MultiAssetContribution.tsx`](./src/components/MultiAssetContribution.tsx) |
+| 2 | Wallet-free member onboarding | Stellar Disbursement Platform (SDP) | [`src/lib/sdp.ts`](./src/lib/sdp.ts), [`src/components/OfflineMemberInvite.tsx`](./src/components/OfflineMemberInvite.tsx) |
+| 3 | NGN/GHS/KES-denominated circles | Reflector oracle network | [`src/lib/oracle.ts`](./src/lib/oracle.ts), [`src/components/NGNDenomination.tsx`](./src/components/NGNDenomination.tsx) |
+| 4 | Fiat on-ramp | SEP-6 / SEP-24 anchor protocol (MoneyGram, Cowrie) | [`src/lib/anchor.ts`](./src/lib/anchor.ts), [`src/components/AnchorFunding.tsx`](./src/components/AnchorFunding.tsx) |
+| 5 | Protocol-level dispute resolution | Native asset clawback flag | [`src/lib/clawback.ts`](./src/lib/clawback.ts), [`src/components/ClawbackSettings.tsx`](./src/components/ClawbackSettings.tsx) |
+| 6 | Private reputation proofs | Protocol 25 ZK / BLS12-381 | [`src/components/ReputationProof.tsx`](./src/components/ReputationProof.tsx) — **UI scaffolded, proof generation not implemented** |
+
+### Required environment variables (new features)
+
+Add these to `.env` alongside the existing three:
+
+```
+VITE_REFLECTOR_CONTRACT_ID=       # Reflector oracle contract on the target network
+VITE_SIMULATION_ACCOUNT=          # any funded account, used only for read-only Reflector simulation
+VITE_SDP_API_URL=                 # your Stellar Disbursement Platform instance base URL
+VITE_SDP_TENANT_ID=               # SDP tenant identifier for this deployment
+```
 
 ---
 
@@ -51,33 +83,44 @@ Stellar-trust-circles-frontend/
 │   ├── assets/
 │   │   └── hero.png
 │   ├── components/
-│   │   ├── CallToAction.tsx       # CTA section on landing page
-│   │   ├── CirclesView.tsx        # My Circles dashboard — list of user's circles
-│   │   ├── ContentSections.tsx    # How it works / feature explanation sections
-│   │   ├── CreateCircle.tsx       # Create circle form (modal + standalone)
-│   │   ├── Footer.tsx             # Site footer
-│   │   ├── HeroSection.tsx        # Landing page hero
-│   │   ├── HomeDashboard.tsx      # Dashboard for connected wallet
-│   │   ├── HomePage.tsx           # Landing page for unauthenticated visitors
-│   │   ├── MobileNavbar.tsx       # Bottom navigation bar for mobile
-│   │   ├── Navbar.tsx             # Top navigation bar
-│   │   ├── ProfileView.tsx        # Reputation score and circle history
-│   │   └── WalletView.tsx         # Wallet connection and address details
+│   │   ├── CallToAction.tsx
+│   │   ├── CirclesView.tsx
+│   │   ├── ContentSections.tsx
+│   │   ├── CreateCircle.tsx
+│   │   ├── Footer.tsx
+│   │   ├── HeroSection.tsx
+│   │   ├── HomeDashboard.tsx
+│   │   ├── HomePage.tsx
+│   │   ├── MobileNavbar.tsx
+│   │   ├── Navbar.tsx
+│   │   ├── ProfileView.tsx
+│   │   ├── WalletView.tsx
+│   │   ├── MultiAssetContribution.tsx    # feature 1
+│   │   ├── OfflineMemberInvite.tsx       # feature 2
+│   │   ├── NGNDenomination.tsx           # feature 3
+│   │   ├── AnchorFunding.tsx             # feature 4
+│   │   ├── ClawbackSettings.tsx          # feature 5
+│   │   └── ReputationProof.tsx           # feature 6 (roadmap)
 │   ├── hooks/
-│   │   ├── useStellar.ts          # Contract state and action hooks
-│   │   └── useWallet.ts           # Freighter wallet connection hook
+│   │   ├── useStellar.ts
+│   │   └── useWallet.ts
 │   ├── lib/
-│   │   ├── stellar.ts             # All Soroban RPC and contract calls
-│   │   └── types.ts               # TypeScript types mirroring Soroban structs
-│   ├── App.tsx                    # Root component — routing and view state
-│   ├── index.css                  # Tailwind base + custom CSS variables
-│   ├── main.tsx                   # React entry point
-│   └── vite-env.d.ts              # Vite env variable type declarations
+│   │   ├── stellar.ts
+│   │   ├── types.ts
+│   │   ├── multiAsset.ts                 # feature 1
+│   │   ├── sdp.ts                        # feature 2
+│   │   ├── oracle.ts                     # feature 3
+│   │   ├── anchor.ts                     # feature 4
+│   │   └── clawback.ts                   # feature 5
+│   ├── App.tsx
+│   ├── index.css
+│   ├── main.tsx
+│   └── vite-env.d.ts
 ├── eslint.config.js
 ├── index.html
 ├── package.json
 ├── postcss.config.js
-├── tailwind.config.js             # Custom design tokens (purple, teal, lilac palette)
+├── tailwind.config.js
 ├── tsconfig.json
 ├── tsconfig.node.json
 └── vite.config.ts
@@ -87,122 +130,95 @@ Stellar-trust-circles-frontend/
 
 ## Pages and Views
 
-The app uses a single-page architecture with view state managed in `App.tsx` and URL synced via `window.history.pushState`.
+| View          | Route            | Component        | Description                                                                     |
+| ------------- | ----------------- | ------------------ | ------------------------------------------------------------------------------- |
+| Landing       | `/`              | `HomePage`        | Shown to unauthenticated visitors                                                |
+| Dashboard     | `/` (connected)  | `HomeDashboard`   | Main hub — the user's active circles                                            |
+| My Circles    | `/circles`       | `CirclesView`     | Full list of circles the connected wallet belongs to                            |
+| Create Circle | `/create`        | `CreateCircle`    | Form to create a new savings circle, now including asset, denomination, and clawback options |
+| Wallet        | `/wallet`        | `WalletView`      | Connected wallet address, network info, disconnect                              |
+| Profile       | `/profile`       | `ProfileView`     | On-chain reputation score, tier, contribution history, and the private-proof prompt |
 
-| View | Route | Component | Description |
-|------|-------|-----------|-------------|
-| Landing | `/` | `HomePage` | Shown to unauthenticated visitors — explains Trust Circles, prompts wallet connect |
-| Dashboard | `/` (connected) | `HomeDashboard` | Main hub after wallet connection — shows the user's active circles |
-| My Circles | `/circles` | `CirclesView` | Full list of circles the connected wallet belongs to |
-| Create Circle | `/create` | `CreateCircle` | Form to create a new savings circle |
-| Wallet | `/wallet` | `WalletView` | Connected wallet address, network info, disconnect |
-| Profile | `/profile` | `ProfileView` | On-chain reputation score, tier, and contribution history |
-
-### Navigation
-
-- **Desktop:** Top navbar (`Navbar.tsx`) with links to all views and the connected wallet address
-- **Mobile:** Bottom navigation bar (`MobileNavbar.tsx`) with icon-based navigation
-
----
-
-## Design System
-
-The UI uses a custom Tailwind token set defined in `tailwind.config.js`, based on:
-
-**Colors:**
-- **Purple** (`primary`, `#5335A1` / `#6B4FBB`) — primary actions, navigation, branding
-- **Teal / Green** (`secondary-container`, `#A0F3D4`) — success states, contributions confirmed
-- **Lilac** (`surface-container-low`, `#F8F1FF`) — background surfaces
-- **Amber / Tertiary** — warnings and alerts only
-
-**Typography:**
-- Body and UI: system sans-serif stack via Tailwind defaults
-- Wallet addresses and contract IDs: `font-mono`
-
-**Layout tokens:**
-- `max-w-container-max` — maximum content width
-- `px-margin-mobile` / `px-gutter` — responsive horizontal padding
-- `rounded-xl`, `p-lg`, `gap-md` — spacing and shape system
+The new `AnchorFunding` and `MultiAssetContribution` components are
+intended to be embedded inside `CirclesView`'s contribution flow, and
+`OfflineMemberInvite` and `ClawbackSettings` inside `CreateCircle`.
 
 ---
 
 ## Type System
 
-`src/lib/types.ts` mirrors every Soroban contract struct so TypeScript catches mismatches between the frontend and the on-chain contract at compile time.
+`src/lib/types.ts` mirrors every Soroban contract struct so TypeScript
+catches mismatches between the frontend and the on-chain contract at
+compile time. New additions:
 
 ```typescript
-// Circle state returned by get_circle
-interface CircleStatus {
-  name: string;
-  admin: string;
-  isActive: boolean;
-  currentCycle: number;
-  payoutIndex: number;
-  cycleDeadline: string;     // ISO 8601 timestamp
-  contributionUsdc: number;  // human-readable (e.g. 10.00)
-  members: string[];
+interface AssetContribution {
+  member: string;
+  cycle: number;
+  sourceAsset: string;
+  sourceAmount: string;
+  settledAmount: string;
 }
 
-// Governance proposal types mirroring the Rust enum
-type ProposalType =
-  | { tag: "ChangeAmount"; value: bigint }
-  | { tag: "ChangeCycleLength"; value: bigint }
-  | { tag: "AddMember"; value: string }
-  | { tag: "RemoveMember"; value: string };
+type Denomination = 'Usdc' | 'Ngn' | 'Ghs' | 'Kes';
 
-// Reputation tier derived from score
-type ReputationTier = "New member" | "Building trust" | "Trusted";
-// 0–49 → New member | 50–99 → Building trust | 100+ → Trusted
+interface OffchainMember {
+  phoneHash: string;
+  addedBy: string;
+  rotationSlot: number;
+  claimed: boolean;
+  claimedAddress: string | null;
+}
 ```
 
 ---
 
 ## Contract Integration
 
-All contract interactions are centralized in `src/lib/stellar.ts`. Functions are split into two categories:
+All contract interactions are centralized in `src/lib/stellar.ts`. New
+write functions follow the same simulate → sign → submit → poll pattern:
 
-### Write functions (require Freighter signing)
+| Function                     | Contract call             | Description                                                     |
+| ------------------------------ | ---------------------------- | -------------------------------------------------------------------- |
+| `contributeMultiAsset(params)` | `contribute_multi_asset`    | Submits a path-payment-backed contribution in any supported asset  |
+| `addOffchainMember(params)`    | `add_offchain_member`       | Admin registers an unbanked member by phone hash                    |
+| `claimMembership(params)`      | `claim_membership`          | New member claims their SDP-issued wallet                            |
+| `configureClawback(params)`    | `configure_clawback`        | Admin sets the dispute authority for the circle's settlement asset  |
+| `raiseDispute(params)`         | `raise_dispute`             | Authority raises a dispute against a member's contribution           |
 
-These build a Soroban transaction, simulate it to get the resource footprint, prompt Freighter to sign, submit to the network, and poll for confirmation.
-
-| Function | Contract call | Description |
-|----------|--------------|-------------|
-| `createCircle(params, publicKey)` | `create_circle` | Creates a new circle from the form inputs |
-| `contribute(publicKey)` | `contribute` | Submits the member's contribution for the current cycle |
-| `releasePayout(publicKey)` | `release_payout` | Releases the pot to the next recipient |
-| `restartCircle(publicKey)` | `restart_circle` | Restarts a completed circle |
-| `vouch(voucher, newcomer)` | `vouch` | Records an on-chain vouch for a newcomer |
-| `vote(voter, proposalId, voteYes)` | `vote` | Casts a vote on a governance proposal |
-| `executeProposal(caller, proposalId)` | `execute_proposal` | Applies a passed proposal |
-
-### Read functions (free — Soroban simulation only)
-
-These simulate a transaction against the RPC without signing or submitting — no fees charged.
-
-| Function | Contract call | Description |
-|----------|--------------|-------------|
-| `getCircleStatus()` | `get_circle` | Reads and formats the current circle state |
-| `getReputation(address)` | `get_reputation` | Returns a member's reputation score |
-| `hasContributed(address, cycle)` | `has_contributed` | Checks contribution status for a cycle |
-| `getVouches(address)` | `get_vouches` | Returns vouch count for an address |
-| `getProposal(proposalId)` | `get_proposal` | Returns a proposal's full detail |
-
-### Transaction flow
+### New feature flow diagrams
 
 ```
-Build transaction
-    ↓
-Simulate (get resource footprint + fee estimate)
-    ↓
-Assemble transaction with simulation data
-    ↓
-Sign via Freighter (wallet popup)
-    ↓
-Submit to Stellar network via Soroban RPC
-    ↓
-Poll getTransaction() until confirmed
-    ↓
-Refresh UI state
+Multi-asset contribution:
+  Pick source asset + amount
+      ↓
+  Fetch Reflector quote (src/lib/oracle.ts)
+      ↓
+  Build combined tx: PathPaymentStrictReceive + contribute_multi_asset
+      ↓
+  Sign via Freighter → submit → poll
+      ↓
+  Refresh circle state
+
+Wallet-free onboarding:
+  Admin enters phone number
+      ↓
+  Hash phone number locally (SHA-256)
+      ↓
+  Register receiver with SDP (src/lib/sdp.ts)
+      ↓
+  Admin submits add_offchain_member(phone_hash, slot)
+      ↓
+  SDP sends SMS → member taps link → wallet created → claim_membership()
+
+Fiat on-ramp:
+  Member selects anchor (MoneyGram / Cowrie)
+      ↓
+  SEP-1 discovery → SEP-10 auth → SEP-24 interactive deposit
+      ↓
+  Member completes payment in anchor's hosted UI
+      ↓
+  USDC lands in Freighter wallet → member contributes normally
 ```
 
 ---
@@ -210,27 +226,18 @@ Refresh UI state
 ## Custom Hooks
 
 ### `useWallet` (`src/hooks/useWallet.ts`)
-Manages Freighter wallet connection state.
 
 ```typescript
 const { address, connecting, error, connect, disconnect } = useWallet();
 ```
 
-| Property | Type | Description |
-|----------|------|-------------|
-| `address` | `string \| null` | Connected wallet public key |
-| `connecting` | `boolean` | True while the Freighter connection is in progress |
-| `error` | `string \| null` | Connection error message if Freighter is not installed or rejected |
-| `connect()` | `() => Promise<void>` | Initiates wallet connection |
-| `disconnect()` | `() => void` | Clears wallet state |
-
 ### `useStellar` (`src/hooks/useStellar.ts`)
-Wraps contract calls with loading and error state.
 
 ```typescript
 const {
   loading, error, circleStatus,
-  fetchStatus, handleContribute, handleReleasePayout, fetchReputation
+  fetchStatus, handleContribute, handleReleasePayout, fetchReputation,
+  handleContributeMultiAsset, handleAddOffchainMember, handleConfigureClawback,
 } = useStellar();
 ```
 
@@ -240,19 +247,15 @@ const {
 
 Copy `.env.example` to `.env` and fill in:
 
-```bash
+```
 VITE_CONTRACT_ID=CANM5X47IG3AM5JDG6DVGZ24B3RLBNT5653CXRUEUDWF6JERO4YEX6ZS
 VITE_STELLAR_NETWORK=testnet
 VITE_RPC_URL=https://soroban-testnet.stellar.org
+VITE_REFLECTOR_CONTRACT_ID=
+VITE_SIMULATION_ACCOUNT=
+VITE_SDP_API_URL=
+VITE_SDP_TENANT_ID=
 ```
-
-All three variables are typed in `src/vite-env.d.ts` to prevent runtime surprises.
-
-| Variable | Testnet value | Mainnet value |
-|----------|--------------|--------------|
-| `VITE_CONTRACT_ID` | See contracts repo README | TBD post-audit |
-| `VITE_STELLAR_NETWORK` | `testnet` | `mainnet` |
-| `VITE_RPC_URL` | `https://soroban-testnet.stellar.org` | `https://soroban-mainnet.stellar.org` |
 
 ---
 
@@ -263,18 +266,20 @@ All three variables are typed in `src/vite-env.d.ts` to prevent runtime surprise
 - Node.js 18+
 - [Freighter wallet](https://www.freighter.app/) browser extension installed
 - A funded Stellar Testnet account
+- A Reflector oracle contract ID for the target network, and an
+  SDP instance if you want to test wallet-free onboarding
 
 ### Install and run
 
 ```bash
-git clone https://github.com/Stellar-trust-circles/frontend
+git clone https://github.com/Stellar-trust-circles/Stellar-trust-circles-frontend
 cd Stellar-trust-circles-frontend
 npm install
-cp .env.example .env   # fill in VITE_CONTRACT_ID
+cp .env.example .env   # fill in all variables, including the new ones
 npm run dev
 ```
 
-Open [http://localhost:5173](http://localhost:5173)
+Open <http://localhost:5173>
 
 ### Available scripts
 
@@ -282,42 +287,44 @@ Open [http://localhost:5173](http://localhost:5173)
 npm run dev        # Start dev server at localhost:5173
 npm run build      # Type-check then build for production
 npm run preview    # Preview the production build locally
-npm run lint       # Run ESLint across all .ts and .tsx files
-npm run typecheck  # Run tsc --noEmit — catch type errors without building
+npm run lint        # Run ESLint across all .ts and .tsx files
+npm run typecheck   # Run tsc --noEmit
 ```
 
 ---
 
 ## Wallet Requirements
 
-This app uses the [Freighter](https://www.freighter.app/) browser wallet exclusively. Freighter is a non-custodial Stellar wallet available as a Chrome and Firefox extension.
-
-- Trust Circles never handles private keys
-- All transaction signing happens inside the Freighter extension
-- The app connects via `@stellar/freighter-api` v2.0
-
-If Freighter is not installed, the wallet connection flow shows an installation prompt with a direct link to the extension store.
+This app uses the [Freighter](https://www.freighter.app/) browser wallet
+exclusively for on-chain actions. Trust Circles never handles private
+keys. The SDP flow is the one exception where a *new* member
+temporarily has no wallet at all — SDP creates one for them as part of the
+claim process, after which they use Freighter like everyone else.
 
 ---
 
 ## Organisation Repositories
 
-| Repo | Description |
-|------|-------------|
-| [STC-smart-contracts](https://github.com/Stellar-trust-circles/STC-smart-contracts) | Soroban contracts — Rust |
-| **frontend** (this repo) | React + TypeScript web interface |
-| [documents](https://github.com/Stellar-trust-circles/documents) | Docs, JavaScript SDK, Python SDK, CLI tool, code examples |
+| Repo                                                                                     | Description                                               |
+| -------------------------------------------------------------------------------------------- | -------------------------------------------------------------- |
+| [STC-smart-contracts](https://github.com/Stellar-trust-circles/STC-smart-contracts)        | Soroban contracts — Rust                                       |
+| **frontend** (this repo)                                                                    | React + TypeScript web interface                                |
+| [documents](https://github.com/Stellar-trust-circles/Stellar-trust-circles-documents)      | Docs, JavaScript SDK, Python SDK, CLI tool, code examples       |
 
 ---
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) for setup instructions and how to pick up an open issue.
-
-Issues tagged [`good first issue`](../../issues?q=label%3A%22good+first+issue%22) are a great place to start.
+See [CONTRIBUTING.md](./CONTRIBUTING.md) for setup instructions and how to
+pick up an open issue. Each new component currently has a placeholder or
+partial implementation noted directly in its file header (e.g.
+`requestSep10Token` in `AnchorFunding.tsx`, the ScVal arg encoding in
+`multiAsset.ts`) — those make natural
+[`good first issue`](https://github.com/Stellar-trust-circles/Stellar-trust-circles-frontend/issues?q=label%3A%22good+first+issue%22)
+candidates.
 
 ---
 
 ## License
 
-MIT — see [LICENSE](LICENSE)
+MIT — see [LICENSE](./LICENSE)
