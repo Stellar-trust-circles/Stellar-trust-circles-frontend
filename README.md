@@ -29,7 +29,7 @@ savings app that uses Stellar" into something that genuinely could not be
 rebuilt on another chain — multi-asset contributions, wallet-free
 onboarding, local-currency pricing, direct bank funding, protocol-level
 dispute resolution, and (on the roadmap) private reputation proofs. See
-[New Features](#new-features) below.
+[New Features](#new-features) below.......
 
 ---
 
